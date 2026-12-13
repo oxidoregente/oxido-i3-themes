@@ -1,0 +1,32 @@
+diff --git a/unlock_indicator.c b/unlock_indicator.c
+index 9978a89c..e06aa817 100644
+--- a/unlock_indicator.c
++++ b/unlock_indicator.c
+@@ -503,17 +503,19 @@ static void draw_bar(cairo_t *ctx, double bar_x, double bar_y, double bar_width,
+         bar_offset = bar_y;
+     }
+ 
++    /* Mostrar puntos secuenciales según la cantidad de caracteres escritos. */
++    int filled = input_position;
++    if (filled < 0) filled = 0;
++    if (filled > bar_count) filled = bar_count;
++
+     for (int i = 0; i < bar_count; ++i) {
+-        double bar_height = bar_heights[i];
++        double bar_height = (i < filled) ? max_bar_height : 0;
++        bar_heights[i] = bar_height;
+         if (bar_bidirectional) bar_height *= 2;
+         if (bar_height > 0) {
+-            draw_single_bar(ctx, bar_pos + i * base_width, bar_offset, base_width, bar_height);
+-        }
+-    }
+-
+-    for (int i = 0; i < bar_count; ++i) {
+-        if (bar_heights[i] > 0) {
+-            bar_heights[i] -= bar_periodic_step;
++            /* Pequeño margen para que se vean como puntos separados. */
++            double gap = base_width * 0.25;
++            draw_single_bar(ctx, bar_pos + i * base_width + gap / 2.0, bar_offset, base_width - gap, bar_height);
+         }
+     }
+ 

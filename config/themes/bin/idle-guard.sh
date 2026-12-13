@@ -74,8 +74,14 @@ enable() {
     echo "enabled" > "$STATE_FILE"
 }
 
+lock_active() {
+    pgrep -x i3lock-color >/dev/null 2>&1 || pgrep -x i3lock >/dev/null 2>&1
+}
+
 # Al arrancar, reconcilia procesos y estado (por si /tmp quedó de otra sesión).
-if audio_active || fullscreen_active; then
+if lock_active; then
+    STATE="locked"
+elif audio_active || fullscreen_active; then
     disable
     STATE="disabled"
 else
@@ -84,7 +90,10 @@ else
 fi
 
 while true; do
-    if audio_active || fullscreen_active; then
+    if lock_active; then
+        # No tocar DPMS/xautolock mientras la pantalla está bloqueada.
+        STATE="locked"
+    elif audio_active || fullscreen_active; then
         if [ "$STATE" != "disabled" ]; then
             disable
             STATE="disabled"

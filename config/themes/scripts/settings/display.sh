@@ -15,6 +15,7 @@ while true; do
 $L_BRIGHT_UP  |  ${b}%
 $L_BRIGHT_DOWN  |  ${b}%
 $L_WALL  ▸
+${L_MONITORS:-🖥️  Monitores}  ▸
 $L_DPMS
 $L_BACK
 EOF
@@ -26,9 +27,10 @@ EOF
             ~/.config/i3/brightness.sh "5%-" ;;
         *"$L_WALL"*)
             exec "$DIR/wallpaper.sh" --back-to display ;;
+        *"$L_MONITORS"*|*"Monitores"*)
+            exec "$DIR/monitors.sh" ;;
         *"$L_DPMS"*)
-            xset dpms force off
-            dunstify -u low "$L_DISPLAY" "$L_NOT_DND_ON"
+            ~/.config/themes/bin/lock.sh  # bloquear y apagar pantalla (sincronizados)
             exec "$THEMES_BIN/rofi-settings.sh" ;;
         *"$L_BACK"*)
             exec "$THEMES_BIN/rofi-settings.sh" ;;

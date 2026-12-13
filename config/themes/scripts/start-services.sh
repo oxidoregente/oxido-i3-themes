@@ -22,6 +22,14 @@ fi
 # Política de bloqueo/apagado (xautolock + DPMS). Fuente: power.conf
 bash "$HOME/.config/themes/bin/power-manager.sh" start 2>/dev/null || true
 
+# Monitores: aplicar perfil guardado si existe (autorandr) o autoajuste.
+if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
+    if command -v autorandr >/dev/null 2>&1; then
+        autorandr --change --default default >/dev/null 2>&1 &
+        disown 2>/dev/null || true
+    fi
+fi
+
 # Iniciar picom si no está corriendo (y no estamos en powersaver)
 if [ ! -f "$POWERSAVER_FLAG" ]; then
     PICOM_BIN="$HOME/.local/bin/picom"

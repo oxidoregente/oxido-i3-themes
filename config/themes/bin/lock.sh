@@ -13,6 +13,14 @@ if ! command -v i3lock-color &>/dev/null; then
     exit 1
 fi
 
+# Evitar doble instancia (xautolock/xss-lock/manual).
+if pgrep -x i3lock-color >/dev/null 2>&1 || pgrep -x i3lock >/dev/null 2>&1; then
+    exit 0
+fi
+
+mkdir -p "$HOME/.cache/lockscreen"
+printf '%s lock.sh: start pid=%s display=%s\n' "$(date '+%F %T')" "$$" "${DISPLAY:-}" >> "$HOME/.cache/lockscreen/lock.log"
+
 THEME_DIR=$(readlink -f "$HOME/.config/themes/current/theme" 2>/dev/null)
 [ -d "${THEME_DIR:-}" ] || THEME_DIR="$HOME/.config/themes/themes/retro-82"
 
@@ -66,6 +74,7 @@ else
 fi
 
 COMMON=(
+    -n
     --ignore-empty-password
     --clock
     --force-clock
@@ -110,20 +119,20 @@ else
 fi
 
 if [ "$STYLE" = "glass" ]; then
-    # La tarjeta está dibujada en el fondo. El indicador es una barra fina
-    # en el borde inferior del campo, sin anillo.
+    # La tarjeta está dibujada en el fondo. El indicador es una línea
+    # con puntos que aparecen al escribir (feedback de caracteres).
     LC_TIME=$LC_TIME i3lock-color "${COMMON[@]}" \
         --bar-indicator \
         --bar-orientation=horizontal \
         --bar-direction=1 \
-        --bar-count=1 \
+        --bar-count=28 \
         --bar-total-width=360 \
         --bar-pos="x+w/2-180:y+h/2+58" \
         --bar-base-width=2 \
-        --bar-max-height=4 \
-        --bar-step=1 \
+        --bar-max-height=7 \
+        --bar-step=7 \
         --bar-periodic-step=1 \
-        --bar-color="${PRIMARY}40" \
+        --bar-color="${PRIMARY}35" \
         --keyhl-color="${PRIMARY}ff" \
         --bshl-color="${ALERT}ff" \
         --ringver-color="${GREEN}ff" \
@@ -153,17 +162,41 @@ fi
 
 LOCK_PID=$!
 
-# Apagar la pantalla después del retardo configurado, solo si el bloqueo sigue activo.
+# Apagar pantalla mientras está bloqueado.
+# Usamos timeout DPMS + un bucle de respaldo que fuerza apagado cuando
+# no hay actividad real (evita que el redraw del reloj lo impida).
 if [ "$SCREEN_OFF_DELAY" -gt 0 ] 2>/dev/null; then
+    mkdir -p "$HOME/.cache/lockscreen"
+    printf '%s lock.sh: arm off delay=%s display=%s\n' "$(date '+%F %T')" "$SCREEN_OFF_DELAY" "${DISPLAY:-}" >> "$HOME/.cache/lockscreen/lock.log"
+    xset +dpms 2>/dev/null || true
+    xset dpms 0 0 "$SCREEN_OFF_DELAY" 2>/dev/null || true
     (
-        sleep "$SCREEN_OFF_DELAY"
-        if kill -0 "$LOCK_PID" 2>/dev/null; then
-            xset dpms force off 2>/dev/null || true
-        fi
+        while kill -0 "$LOCK_PID" 2>/dev/null; do
+            sleep 10
+            kill -0 "$LOCK_PID" 2>/dev/null || break
+            idle_ms=$(xssstate -i 2>/dev/null || echo 0)
+            case "$idle_ms" in ''|*[!0-9]*) idle_ms=0 ;; esac
+            delay_ms=$(( SCREEN_OFF_DELAY * 1000 ))
+            printf '%s lock.sh: tick idle_ms=%s delay_ms=%s\n' "$(date '+%F %T')" "$idle_ms" "$delay_ms" >> "$HOME/.cache/lockscreen/lock.log"
+            if [ "$idle_ms" -ge "$delay_ms" ]; then
+                xset dpms force off 2>/dev/null || true
+                printf '%s lock.sh: force off\n' "$(date '+%F %T')" >> "$HOME/.cache/lockscreen/lock.log"
+            fi
+        done
     ) &
     OFF_PID=$!
 fi
 
 wait "$LOCK_PID"
+RC=$?
+
+# Restaurar política DPMS normal (sin apagado automático fuera del lock).
 [ -n "${OFF_PID:-}" ] && kill "$OFF_PID" 2>/dev/null || true
-exit 0
+xset s off 2>/dev/null || true
+xset dpms 0 0 0 2>/dev/null || true
+
+if [ "$RC" -ne 0 ]; then
+    mkdir -p "$HOME/.cache/lockscreen"
+    printf '%s lock.sh: i3lock-color exit=%s display=%s style=%s\n' "$(date '+%F %T')" "$RC" "${DISPLAY:-}" "$STYLE" >> "$HOME/.cache/lockscreen/lock.log"
+fi
+exit "$RC"

@@ -54,12 +54,13 @@ set_wallpaper() {
 apply_lockscreen() {
     local theme_dir="$1"
     [ -d "$theme_dir" ] || return 0
-    bash "$HOME/.config/themes/applyers/apply-lockscreen.sh" "$theme_dir" >/dev/null 2>&1 || true
+    bash "$HOME/.config/themes/applyers/apply-lockscreen.sh" "$theme_dir" >/dev/null 2>&1 9>&- &
+    disown 2>/dev/null || true
 }
 
 kill_compositors() {
     killall -q picom conky 2>/dev/null || true
-    local timeout=20
+    local timeout=8
     while [ "$timeout" -gt 0 ] && { pgrep -x picom >/dev/null || pgrep -x conky >/dev/null; }; do
         sleep 0.1
         timeout=$((timeout - 1))
