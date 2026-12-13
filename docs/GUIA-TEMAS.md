@@ -65,6 +65,8 @@ Cada burbuja tiene un color de fondo ligeramente distinto para crear profundidad
 │   ├── theme-switch.sh           #   Cambia el tema activo
 │   ├── rofi-theme-selector.sh    #   Selector visual con Rofi (grid + paginación)
 │   ├── rofi-settings.sh          #   ⚙️ Centro de Control (menú principal)
+│   ├── opencode_theme.py         #   Genera temas OpenCode V2 desde la paleta
+│   ├── update-opencode-themes.py #   Regenera todos los temas de OpenCode
 │   ├── toggle-conky.sh           #   Activa/desactiva Conky
 │   ├── fix-dnd-module.py         #   Repara módulo DND en 24 temas
 │   ├── verify-themes.sh          #   Verifica integridad de los 24 temas
@@ -850,6 +852,37 @@ bubble-sys    = #______  (burbuja de sistema)
 ### 10.10 Cava (Visualizador de Audio)
 ### 10.11 Pantalla de Bloqueo (Lock Screen)
 ### 10.12 OpenCode (Editor/Terminal AI)
+
+OpenCode V2 guarda la apariencia en su configuración de CLI, separada de la
+configuración del servidor (`opencode.json`).
+
+| Qué | Dónde |
+|---|---|
+| Tema activo | `~/.config/opencode/cli.json` → `theme.name` (V2) |
+| Fallback V1 | `~/.config/opencode/tui.json` (solo si no existe `cli.json`) |
+| Modo | `theme.mode` = `dark` o `light` según la luminancia del fondo |
+| Temas generados | `~/.config/opencode/themes/<tema>.json` (formato V2) |
+| Generador | `~/.config/themes/bin/opencode_theme.py` |
+| Applyer | `~/.config/themes/applyers/apply-opencode.sh` |
+
+Al cambiar de tema de i3, `theme-switch.sh` ejecuta `apply-opencode.sh`, que:
+
+1. Lee la paleta `polybar/colors.ini` del tema activo.
+2. Genera `~/.config/opencode/themes/<tema>.json` con el formato V2
+   (`base` + `dark`/`light`).
+3. Actualiza `theme.name` en `cli.json` sin borrar otras preferencias
+   (animaciones, diffs, sesiones, etc.).
+4. Si OpenCode está abierto, recarga el tema automáticamente.
+
+Para regenerar todos los temas manualmente:
+
+```bash
+python3 ~/.config/themes/bin/update-opencode-themes.py
+```
+
+> **Nota:** los temas V1 (`defs`/`theme`) se migran al formato V2 la primera
+> vez que se aplica el tema. El archivo `tui.json` ya no se usa en OpenCode V2.
+
 ### 10.13 Temas para Navegador (Brave/Chrome) y Editores
 
 ### 10.14 GTK / Nemo (Archivos)
@@ -1179,6 +1212,7 @@ tar -xzf ~/mis-temas-*.tar.gz -C ~/.config/
 ~/.config/themes/scripts/cava-polybar.sh  → Visualizador de audio
 ~/.config/themes/applyers/apply-lockscreen.sh → Aplica fondo de bloqueo
 ~/.config/themes/applyers/apply-opencode.sh   → Aplica tema de OpenCode
+~/.config/themes/bin/opencode_theme.py        → Generador de temas OpenCode V2
 ~/.config/themes/current/theme            → Enlace al tema activo
 ~/.config/themes/current/lock/lock.png    → Imagen de bloqueo activa
 ~/.config/themes/conky-enabled            → Flag de Conky
@@ -1312,7 +1346,7 @@ El módulo `[module/temperature]` cambia a **fondo rojo** cuando el CPU supera l
 - **Animation Picker**: `animation-picker.sh` — script para elegir animación de cierre vía Rofi o CLI (disappear, fly-out up/down/left/right, slide-out, none)
 - **Lock Screen personalizada**: `apply-lockscreen.sh` + `lock.sh` — cada tema tiene su propio fondo de bloqueo (`unlock.png`) usando `i3lock-color`
 - **Dunst rediseñado**: notificaciones modernas con iconos, markup, word wrap, barras de progreso redondeadas, historial, atajos de teclado, y colores por nivel de urgencia
-- **OpenCode integrado**: 24 temas personalizados en `~/.config/opencode/themes/` aplicados automáticamente al cambiar de tema
+- **OpenCode integrado**: 23 temas personalizados V2 en `~/.config/opencode/themes/` aplicados automáticamente al cambiar de tema (selección en `cli.json`)
 - **Temas para VSCode/Chrome**: archivos `vscode.json` y `chromium.theme` copiados para los temas Omarchy que los incluyen
 - **Applyers actualizados**: `theme-switch.sh` ahora ejecuta apply-lockscreen.sh y apply-opencode.sh
 - **Atajo de bloqueo**: `$mod+Escape → l` bloquea con imagen del tema; `$mod+Escape → s` suspende + bloquea
@@ -1525,14 +1559,15 @@ Cada tema en `~/.config/themes/themes/<nombre>/` tiene:
 | `preview.png` | Preview para selector Rofi |
 | `chromium.theme` | Tema para Brave/Chrome (en algunos) |
 | `vscode.json` | Ref. a extensión VSCode (en Omarchy) |
-| `opencode.json` | Tema para OpenCode |
+| `polybar/colors.ini` | Fuente de la paleta para el tema de OpenCode |
 
 ### 🌐 OpenCode
 
 | Qué | Dónde |
 |---|---|
-| Tema activo | `~/.config/opencode/tui.json` (escrito por apply-opencode.sh) |
-| 23 temas guardados | `~/.config/opencode/themes/<nombre>.json` |
+| Tema activo | `~/.config/opencode/cli.json` → `theme.name` (V2) |
+| 23 temas guardados | `~/.config/opencode/themes/<nombre>.json` (formato V2) |
+| Generador | `~/.config/themes/bin/opencode_theme.py` |
 | Applyer | `~/.config/themes/applyers/apply-opencode.sh` |
 
 ### 🚀 Procesos Inicio Automático (i3)

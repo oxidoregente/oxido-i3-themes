@@ -212,52 +212,15 @@ else
   echo "  Wallpapers: usando defaults ✓"
 fi
 
-# ===== OPENCODE THEME =====
-cat > "$HOME/.config/opencode/themes/$THEME.json" << OCODE
-{
-  "\$schema": "https://opencode.ai/theme.json",
-  "defs": {
-    "bg": "$BG",
-    "fg": "$FG",
-    "primary": "$PRIMARY",
-    "secondary": "$SECONDARY",
-    "accent": "$PINK",
-    "error": "$ALERT",
-    "warning": "$YELLOW",
-    "success": "$GREEN",
-    "info": "$PRIMARY"
-  },
-  "theme": {
-    "primary": "$PRIMARY",
-    "secondary": "$SECONDARY",
-    "accent": "$PINK",
-    "error": "$ALERT",
-    "warning": "$YELLOW",
-    "success": "$GREEN",
-    "info": "$PRIMARY",
-    "text": "$FG",
-    "textMuted": "$SECONDARY",
-    "background": "$BG",
-    "backgroundPanel": "$BG",
-    "backgroundElement": "$BG_ALT",
-    "backgroundMenu": "$BG",
-    "border": "$DISABLED",
-    "borderActive": "$PRIMARY",
-    "borderSubtle": "$BG_ALT",
-    "selectedListItemText": "$FG",
-    "syntaxComment": "$DISABLED",
-    "syntaxKeyword": "$PINK",
-    "syntaxFunction": "$PRIMARY",
-    "syntaxVariable": "$FG",
-    "syntaxString": "$GREEN",
-    "syntaxNumber": "$YELLOW",
-    "syntaxType": "$SECONDARY",
-    "syntaxOperator": "$SECONDARY",
-    "syntaxPunctuation": "$SECONDARY"
-  }
-}
-OCODE
-echo "  OpenCode theme ✓"
+# ===== OPENCODE THEME (V2) =====
+GEN="$HOME/.config/themes/bin/opencode_theme.py"
+[ -f "$GEN" ] || GEN="$(cd "$(dirname "$0")/../bin" && pwd)/opencode_theme.py"
+if [ -f "$GEN" ]; then
+  python3 "$GEN" --theme-dir "$TDIR"
+  echo "  OpenCode theme ✓"
+else
+  echo "  OpenCode theme ✗ (falta opencode_theme.py)"
+fi
 
 echo ""
 echo "✓ Tema Hackerman creado exitosamente en $TDIR"

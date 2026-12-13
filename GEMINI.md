@@ -38,3 +38,4 @@ Se utiliza una arquitectura de **barra única nativa** (`override-redirect = fal
 - `~/.config/themes/current/theme`: Link simbólico al tema activo.
 - `~/.config/themes/lang/active_lang.env`: Estado del idioma global.
 - `~/.config/themes/date-format`: Estado del formato de reloj (12h/24h).
+- `~/.config/opencode/cli.json`: Selección del tema de OpenCode V2 (`theme.name`). No usar `tui.json` (formato V1).

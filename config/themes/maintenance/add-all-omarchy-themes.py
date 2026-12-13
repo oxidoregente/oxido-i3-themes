@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Generate all missing Omarchy themes from official repo colors."""
-import os, shutil, json, glob
+import os, shutil, json, glob, subprocess, sys
 
 THEMES_DIR = os.path.expanduser("~/.config/themes/themes")
-OPENCODE_DIR = os.path.expanduser("~/.config/opencode/themes")
 OMARCHY_REPO = "/tmp/omarchy-basecamp/themes"
 TEMPLATE = os.path.join(THEMES_DIR, "tokyo-night")
 
@@ -357,27 +356,20 @@ gradient_color_8 = '{c['c6']}'
     cp(os.path.join(omarchy_src, "vscode.json"), os.path.join(tdir, "vscode.json"))
     print("  VSCode ✓" if os.path.exists(os.path.join(omarchy_src, "vscode.json")) else "  VSCode ✗")
 
-    # ----- OpenCode Theme -----
-    ocode = {
-        "$schema": "https://opencode.ai/theme.json",
-        "defs": {
-            "bg": c['bg'], "fg": c['fg'],
-            "primary": c['primary'], "secondary": c['secondary'],
-            "accent": c['pink'], "error": c['alert'],
-            "warning": c['yellow'], "success": c['green'],
-            "info": c['primary'],
-        },
-        "theme": {
-            "primary": c['primary'], "secondary": c['secondary'],
-            "accent": c['pink'], "error": c['alert'],
-            "warning": c['yellow'], "success": c['green'],
-            "info": c['primary'],
-            "text": c['fg'], "textMuted": c['secondary'],
-            "background": c['bg'],
-        },
-    }
-    write(os.path.join(OPENCODE_DIR, f"{name}.json"), json.dumps(ocode, indent=2))
-    print("  OpenCode ✓")
+    # ----- OpenCode Theme (V2) -----
+    generator = os.path.expanduser("~/.config/themes/bin/opencode_theme.py")
+    if not os.path.isfile(generator):
+        generator = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "bin", "opencode_theme.py"
+        )
+    if os.path.isfile(generator):
+        subprocess.run(
+            [sys.executable, generator, "--theme-dir", tdir],
+            check=False,
+        )
+        print("  OpenCode ✓")
+    else:
+        print("  OpenCode ✗ (falta opencode_theme.py)")
 
     print(f"  → {name} COMPLETADO")
 
