@@ -1,175 +1,174 @@
 #!/bin/bash
-# Toggle PowerSaver Mode — Desactiva picom, conky, pone fondo sólido y polybar mínima
+# Toggle PowerSaver Mode — desactiva picom/conky, fondo sólido y polybar mínima.
 # oxido-i3-themes
+set -u
+
 LOCKFILE="/tmp/powersaver-toggle.lock"
 STATE_DIR="$HOME/.config/themes/state"
 STATE_FILE="$STATE_DIR/powersaver_active"
 PREV_THEME_FILE="$STATE_DIR/powersaver_prev_theme"
 PREV_PROFILE_FILE="$STATE_DIR/powersaver_prev_profile"
 CURRENT_LINK="$HOME/.config/themes/current/theme"
+PS_THEME="$HOME/.config/themes/themes/dracula-powersaver"
+DEFAULT_THEME="retro-82"
 
 mkdir -p "$STATE_DIR"
 
-lockfile_clean() {
-    if [ -d "$LOCKFILE" ]; then
-        LOCK_PID=$(cat "$LOCKFILE/pid" 2>/dev/null || echo 0)
-        if [ "$LOCK_PID" -gt 0 ] 2>/dev/null && kill -0 "$LOCK_PID" 2>/dev/null; then
-            exit 0
-        fi
-        rm -rf "$LOCKFILE"
-    fi
-}
-
-lockfile_create() {
-    lockfile_clean
-    mkdir "$LOCKFILE" 2>/dev/null || exit 0
-    echo "$$" > "$LOCKFILE/pid"
-}
-
-lockfile_create
-trap 'rm -rf "$LOCKFILE"' EXIT
-
 # Source language
 [ -f "$HOME/.config/themes/lang/active_lang.env" ] && source "$HOME/.config/themes/lang/active_lang.env"
-[ -z "$LANG" ] && LANG="es"
+[ -z "${LANG:-}" ] && LANG="es"
 [ -f "$HOME/.config/themes/lang/${LANG}.sh" ] && source "$HOME/.config/themes/lang/${LANG}.sh"
 
-# Matar monitores antes de cualquier cambio
-pkill -f "player-monitor.sh" 2>/dev/null
-pkill -f "fullscreen-monitor.sh" 2>/dev/null
+notify() {
+    local title="$1" body="$2"
+    if pgrep -x dunst >/dev/null 2>&1; then
+        timeout 2 dunstify -a "oxido_system" -u low \
+            -h string:x-dunst-stack-tag:powersaver -i "" "$title" "$body" >/dev/null 2>&1 || true
+    else
+        timeout 2 notify-send -u low "$title" "$body" >/dev/null 2>&1 || true
+    fi
+}
+
+start_notifications() {
+    if ! pgrep -x dunst >/dev/null 2>&1; then
+        pkill -x dunst 2>/dev/null || true
+        sleep 0.2
+        dunst >/dev/null 2>&1 9>&- &
+        disown 2>/dev/null || true
+    fi
+}
+
+set_wallpaper() {
+    local theme_dir="$1"
+    command -v nitrogen &>/dev/null || return 0
+    if [ -f "$theme_dir/backgrounds/wallpaper.jpg" ]; then
+        nitrogen --set-zoom-fill "$theme_dir/backgrounds/wallpaper.jpg" 2>/dev/null || true
+    elif [ -f "$theme_dir/backgrounds/wallpaper.png" ]; then
+        nitrogen --set-zoom-fill "$theme_dir/backgrounds/wallpaper.png" 2>/dev/null || true
+    else
+        convert -size 1920x1080 xc:'#1a1a2e' /tmp/powersaver_bg.png 2>/dev/null || true
+        [ -f /tmp/powersaver_bg.png ] && nitrogen --set-zoom-fill /tmp/powersaver_bg.png 2>/dev/null || true
+    fi
+}
+
+apply_lockscreen() {
+    local theme_dir="$1"
+    [ -d "$theme_dir" ] || return 0
+    bash "$HOME/.config/themes/applyers/apply-lockscreen.sh" "$theme_dir" >/dev/null 2>&1 || true
+}
+
+kill_compositors() {
+    killall -q picom conky 2>/dev/null || true
+    local timeout=20
+    while [ "$timeout" -gt 0 ] && { pgrep -x picom >/dev/null || pgrep -x conky >/dev/null; }; do
+        sleep 0.1
+        timeout=$((timeout - 1))
+    done
+    pgrep -x picom >/dev/null && pkill -9 -x picom 2>/dev/null || true
+    pgrep -x conky >/dev/null && pkill -9 -x conky 2>/dev/null || true
+}
+
+apply_powersaver_theme() {
+    [ -d "$PS_THEME" ] || return 1
+
+    rm -f "$CURRENT_LINK"
+    ln -s "$PS_THEME" "$CURRENT_LINK"
+
+    cp "$PS_THEME/polybar/config.ini" "$HOME/.config/polybar/config.ini" 2>/dev/null || true
+    cp "$PS_THEME/i3/colors.conf" "$HOME/.config/i3/colors.conf" 2>/dev/null || true
+    cp "$PS_THEME/dunst/dunstrc" "$HOME/.config/dunst/dunstrc" 2>/dev/null || true
+    cp "$PS_THEME/rofi/config.rasi" "$HOME/.config/rofi/config.rasi" 2>/dev/null || true
+
+    start_notifications
+    set_wallpaper "$PS_THEME"
+    apply_lockscreen "$PS_THEME"
+    ~/.config/polybar/launch.sh 9>&- 2>/dev/null || polybar-msg cmd restart 2>/dev/null || true
+}
+
+restore_normal_theme() {
+    local orig="$1"
+    if [ -z "$orig" ] || [ "$orig" = "dracula-powersaver" ] || [ ! -d "$HOME/.config/themes/themes/$orig" ]; then
+        orig="$DEFAULT_THEME"
+    fi
+    if [ -d "$HOME/.config/themes/themes/$orig" ]; then
+        bash "$HOME/.config/themes/bin/theme-switch.sh" "$orig" 9>&-
+        return $?
+    fi
+
+    # Último recurso: volver a arrancar compositores y barra.
+    if command -v picom &>/dev/null; then
+        picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null 9>&- &
+        disown 2>/dev/null || true
+    fi
+    if [ -f "$HOME/.config/themes/conky-enabled" ]; then
+        conky -c "$HOME/.config/conky/conky.conf" 2>/dev/null 9>&- &
+        disown 2>/dev/null || true
+    fi
+    ~/.config/polybar/launch.sh 9>&- 2>/dev/null || polybar-msg cmd restart 2>/dev/null || true
+}
 
 # ─── MODO RESTORE (re-aplicar powersaver desde startup) ───
-if [ "$1" = "--restore" ]; then
-    if [ ! -f "$STATE_FILE" ]; then
-        exit 0
-    fi
-    # Re-aplicar sin toggle: matar picom/conky, aplicar tema, polybar
-    killall -q picom conky 2>/dev/null
-    sleep 0.3
-    pgrep -x picom >/dev/null && pkill -9 -x picom 2>/dev/null
-    pgrep -x conky >/dev/null && pkill -9 -x conky 2>/dev/null
-
-    THEME_DIR="$HOME/.config/themes/themes/dracula-powersaver"
-    if [ -d "$THEME_DIR" ]; then
-        cp "$THEME_DIR/polybar/config.ini" "$HOME/.config/polybar/config.ini"
-        cp "$THEME_DIR/i3/colors.conf" "$HOME/.config/i3/colors.conf"
-        cp "$THEME_DIR/dunst/dunstrc" "$HOME/.config/dunst/dunstrc"
-        cp "$THEME_DIR/rofi/config.rasi" "$HOME/.config/rofi/config.rasi"
-
-        killall -q dunst 2>/dev/null
-        TIMEOUT=20
-        while [ "$TIMEOUT" -gt 0 ] && pgrep -x dunst >/dev/null; do
-            sleep 0.1
-            TIMEOUT=$((TIMEOUT - 1))
-        done
-        dunst 2>/dev/null &
-
-        if command -v nitrogen &>/dev/null; then
-            if [ -f "$THEME_DIR/backgrounds/wallpaper.jpg" ]; then
-                nitrogen --set-zoom-fill "$THEME_DIR/backgrounds/wallpaper.jpg" 2>/dev/null
-            else
-                convert -size 1920x1080 xc:'#1a1a2e' /tmp/powersaver_bg.png 2>/dev/null
-                nitrogen --set-zoom-fill /tmp/powersaver_bg.png 2>/dev/null
-            fi
-        fi
-    fi
-
-    ~/.config/polybar/launch.sh 2>/dev/null || polybar-msg cmd restart
+if [ "${1:-}" = "--restore" ]; then
+    [ -f "$STATE_FILE" ] || exit 0
+    kill_compositors
+    apply_powersaver_theme || true
     exit 0
 fi
 
 # ─── TOGGLE ───
+# El lock se toma solo en el toggle real; --restore no debe competir.
+# Los procesos hijos deben cerrar fd 9 (ver 9>&- en dunst/polybar/picom/conky).
+exec 9>"$LOCKFILE"
+if ! flock -n 9; then
+    exit 0
+fi
+
 if [ -f "$STATE_FILE" ]; then
     # SALIR DEL MODO AHORRO → restaurar tema original
     rm -f "$STATE_FILE"
 
-    if [ -f "$PREV_THEME_FILE" ]; then
-        ORIG_THEME=$(cat "$PREV_THEME_FILE")
-        rm -f "$PREV_THEME_FILE"
-        bash "$HOME/.config/themes/bin/theme-switch.sh" "$ORIG_THEME"
-    else
-        if command -v picom &>/dev/null; then
-            picom --config "$HOME/.config/picom/picom.conf" -b 2>/dev/null &
-            disown
-        fi
-        if [ -f "$HOME/.config/themes/conky-enabled" ]; then
-            conky -c "$HOME/.config/conky/conky.conf" 2>/dev/null &
-            disown
-        fi
-        ~/.config/polybar/launch.sh 2>/dev/null || polybar-msg cmd restart
+    ORIG_THEME=""
+    [ -f "$PREV_THEME_FILE" ] && ORIG_THEME=$(cat "$PREV_THEME_FILE")
+    rm -f "$PREV_THEME_FILE"
+
+    ORIG_CPU=""
+    [ -f "$PREV_PROFILE_FILE" ] && ORIG_CPU=$(cat "$PREV_PROFILE_FILE")
+    rm -f "$PREV_PROFILE_FILE"
+
+    restore_normal_theme "$ORIG_THEME" || true
+
+    if [ -n "$ORIG_CPU" ]; then
+        bash "$HOME/.config/themes/scripts/set-power-profile.sh" set "$ORIG_CPU" >/dev/null 2>&1 || true
     fi
 
-    # Restaurar perfil de CPU original
-    if [ -f "$PREV_PROFILE_FILE" ]; then
-        ORIG_CPU=$(cat "$PREV_PROFILE_FILE")
-        rm -f "$PREV_PROFILE_FILE"
-        bash "$HOME/.config/themes/scripts/set-power-profile.sh" set "$ORIG_CPU"
-    fi
-
-    dunstify -a "oxido_system" -u low \
-        -h string:x-dunst-stack-tag:powersaver \
-        -i "" "PowerSaver" "${L_PS_OFF:-☀ PowerSaver desactivado}"
+    notify "PowerSaver" "${L_PS_OFF:-☀ PowerSaver desactivado}"
 else
-    # ENTRAR EN MODO AHORRO
-    touch "$STATE_FILE"
+    # ENTRAR EN MODO AHORRO (verificar el tema antes de tocar el estado)
+    if [ ! -d "$PS_THEME" ]; then
+        notify "PowerSaver" "No se encontró el tema dracula-powersaver"
+        exit 1
+    fi
 
-    echo "$$" > "$STATE_FILE"
+    touch "$STATE_FILE"
 
     # Guardar tema actual antes de cambiarlo
     if [ -L "$CURRENT_LINK" ]; then
         ORIG_THEME_DIR=$(readlink -f "$CURRENT_LINK")
-        basename "$ORIG_THEME_DIR" > "$PREV_THEME_FILE"
-    fi
-
-    # Guardar perfil de CPU actual y poner ahorro
-    bash "$HOME/.config/themes/scripts/set-power-profile.sh" get > "$PREV_PROFILE_FILE" 2>/dev/null
-    bash "$HOME/.config/themes/scripts/set-power-profile.sh" set power-saver
-
-    # Matar picom y conky de forma elegante
-    killall -q picom conky 2>/dev/null
-    TIMEOUT=20
-    while [ "$TIMEOUT" -gt 0 ] && (pgrep -x picom >/dev/null || pgrep -x conky >/dev/null); do
-        sleep 0.1
-        TIMEOUT=$((TIMEOUT - 1))
-    done
-
-    pgrep -x picom >/dev/null && pkill -9 -x picom 2>/dev/null
-    pgrep -x conky >/dev/null && pkill -9 -x conky 2>/dev/null
-
-    # Aplicar tema powersaver
-    THEME_DIR="$HOME/.config/themes/themes/dracula-powersaver"
-    if [ -d "$THEME_DIR" ]; then
-        rm -f "$CURRENT_LINK"
-        ln -s "$THEME_DIR" "$CURRENT_LINK"
-
-        cp "$THEME_DIR/polybar/config.ini" "$HOME/.config/polybar/config.ini"
-        cp "$THEME_DIR/i3/colors.conf" "$HOME/.config/i3/colors.conf"
-        cp "$THEME_DIR/dunst/dunstrc" "$HOME/.config/dunst/dunstrc"
-        cp "$THEME_DIR/rofi/config.rasi" "$HOME/.config/rofi/config.rasi"
-
-        killall -q dunst 2>/dev/null
-        TIMEOUT=20
-        while [ "$TIMEOUT" -gt 0 ] && pgrep -x dunst >/dev/null; do
-            sleep 0.1
-            TIMEOUT=$((TIMEOUT - 1))
-        done
-        dunst 2>/dev/null &
-
-        # Fondo sólido oscuro
-        if command -v nitrogen &>/dev/null; then
-            if [ -f "$THEME_DIR/backgrounds/wallpaper.jpg" ]; then
-                nitrogen --set-zoom-fill "$THEME_DIR/backgrounds/wallpaper.jpg" 2>/dev/null
-            else
-                convert -size 1920x1080 xc:'#1a1a2e' /tmp/powersaver_bg.png 2>/dev/null
-                nitrogen --set-zoom-fill /tmp/powersaver_bg.png 2>/dev/null
-            fi
+        ORIG_NAME=$(basename "$ORIG_THEME_DIR")
+        if [ -d "$HOME/.config/themes/themes/$ORIG_NAME" ] && [ "$ORIG_NAME" != "dracula-powersaver" ]; then
+            echo "$ORIG_NAME" > "$PREV_THEME_FILE"
         fi
     fi
 
-    # Polybar minimalista
-    ~/.config/polybar/launch.sh 2>/dev/null || polybar-msg cmd restart
+    # Guardar perfil de CPU actual y poner ahorro
+    bash "$HOME/.config/themes/scripts/set-power-profile.sh" get > "$PREV_PROFILE_FILE" 2>/dev/null || true
+    bash "$HOME/.config/themes/scripts/set-power-profile.sh" set power-saver >/dev/null 2>&1 || true
 
-    dunstify -a "oxido_system" -u low \
-        -h string:x-dunst-stack-tag:powersaver \
-        -i "" "PowerSaver" "${L_PS_ON:-🌙 PowerSaver activado}"
+    # Matar picom y conky de forma elegante
+    kill_compositors
+
+    # Aplicar tema powersaver (incluye polybar, dunst, wallpaper y lock screen)
+    apply_powersaver_theme || true
+
+    notify "PowerSaver" "${L_PS_ON:-🌙 PowerSaver activado}"
 fi

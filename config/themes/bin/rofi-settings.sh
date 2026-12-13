@@ -35,7 +35,7 @@ $L_ANIM  ▸
 $L_APPEAR  ▸
 $L_WALLPAPER  ▸
 $L_LOCKSCREEN  ▸
-$L_POLY_LAYOUT  ▸
+$L_LOCK_STYLE  ▸
 $L_PS
 $L_POWER_PROFILE  ▸
 $L_CLOCK_FMT  ▸
@@ -72,7 +72,7 @@ mostrar_buscador() {
         *"$L_BRIGHT_UP"*)       ~/.config/i3/brightness.sh "+5%" ;;
         *"$L_BRIGHT_DOWN"*)     ~/.config/i3/brightness.sh "5%-" ;;
         *"$L_WALL"*)            exec "$DIR/wallpaper.sh" main ;;
-        *"$L_DPMS"*)            xset dpms force off; dunstify -u low "$L_DISPLAY" "DPMS off" ;;
+        *"$L_DPMS"*)            ~/.config/themes/bin/lock.sh ;;  # bloquear y apagar pantalla (sincronizados)
         *"$L_DND"*)             ~/.config/themes/scripts/toggle-dnd.sh ;;
         *"$L_CLEAR"*)           dunstctl close-all ;;
         *"$L_HIST"*)            dunstctl history-pop ;;
@@ -81,7 +81,7 @@ mostrar_buscador() {
         *"$L_APPEAR"*)          exec "$DIR/appearance.sh" ;;
         *"$L_WALLPAPER"*)       exec "$DIR/wallpaper.sh" main ;;
         *"$L_LOCKSCREEN"*)      exec "$DIR/lockscreen.sh" ;;
-        *"$L_POLY_LAYOUT"*)     exec "$DIR/polybar-layout.sh" ;;
+        *"$L_LOCK_STYLE"*)      exec "$DIR/lock-style.sh" ;;
         *"$L_PS"*)              ~/.config/themes/scripts/toggle-powersaver.sh ;;
         *"$L_POWER_PROFILE"*)   exec "$DIR/power-profile.sh" "$SCRIPT_DIR/rofi-settings.sh" ;;
         *"$L_CLOCK_FMT"*)       exec "$DIR/clock-format.sh" "$SCRIPT_DIR/rofi-settings.sh" ;;

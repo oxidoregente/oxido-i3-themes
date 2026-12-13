@@ -101,7 +101,6 @@ bindsym $mod+Right focus right
 # move focused window
 bindsym $mod+Shift+j move left
 bindsym $mod+Shift+k move down
-bindsym $mod+Shift+l exec --no-startup-id ~/.config/themes/bin/rofi-layout-selector.sh
 # move up está en $mod+Shift+Up abajo
 bindsym $mod+Shift+semicolon move right
 
@@ -270,8 +269,9 @@ bindsym XF86MonBrightnessDown exec --no-startup-id ~/.config/i3/brightness.sh 5%
 exec --no-startup-id nitrogen --restore
 
 # Espaciado entre ventanas
-gaps inner 6
-gaps outer 2
+gaps inner 8
+gaps outer 4
+smart_gaps on
 # Gestionado dinámicamente por apply-polybar.sh
 gaps top 0
 
@@ -403,12 +403,14 @@ for_window [instance="crx_pmkjpbkdpoakgmgmpmcdhjbbognnjboh"] floating disable
 for_window [instance="crx_"] floating disable
 
 # --- GESTIÓN DE ENERGÍA Y BLOQUEO AUTOMÁTICO ---
-
-# DPMS: apagar pantalla a los 5 min, standby 6 min, off 7 min
-exec --no-startup-id xset dpms 300 360 420
-
-# xautolock: bloquear tras 8 min de inactividad (antes de DPMS off)
-exec --no-startup-id xautolock -time 8 -locker "$HOME/.config/themes/bin/lock.sh" -detectsleep
+#
+# La política (minutos para bloquear y segundos para apagar la pantalla)
+# vive en ~/.config/themes/power.conf y la aplica power-manager.sh desde
+# start-services.sh. Ajustes: $mod+Shift+s → Ajustes → Energía.
+#
+# idle-guard suspende bloqueo/apagado mientras haya audio activo o una
+# ventana en fullscreen. Estado: /tmp/idle-guard.state
+exec --no-startup-id ~/.config/themes/bin/idle-guard.sh
 
 # xss-lock ya está ejecutándose desde la sección de inicio (ver arriba)
 

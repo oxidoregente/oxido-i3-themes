@@ -9,16 +9,20 @@ CURRENT_THEME=$(basename "$(readlink ~/.config/themes/current/theme)" 2>/dev/nul
 CONKY_FILE=~/.config/themes/conky-enabled
 GAPS_INNER=$(grep "^gaps inner" ~/.config/i3/config 2>/dev/null | awk '{print $3}')
 GAPS_OUTER=$(grep "^gaps outer" ~/.config/i3/config 2>/dev/null | awk '{print $3}')
-[ -z "$GAPS_INNER" ] && GAPS_INNER=6
-[ -z "$GAPS_OUTER" ] && GAPS_OUTER=2
+[ -z "$GAPS_INNER" ] && GAPS_INNER=8
+[ -z "$GAPS_OUTER" ] && GAPS_OUTER=4
 
 conky_status() {
     if [ -f "$CONKY_FILE" ]; then echo "ON"; else echo "OFF"; fi
 }
 
-current_layout() {
-    local f="$HOME/.config/themes/current-layout"
-    if [ -f "$f" ]; then echo "$(cat "$f")"; else echo "bubble"; fi
+current_lock_style() {
+    local s
+    s=$(grep -E '^STYLE=' "$HOME/.config/themes/lockscreen.conf" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '[:space:]')
+    case "$s" in
+        ring) echo "${L_LOCK_STYLE_RING:-Anillo clásico}" ;;
+        *)    echo "${L_LOCK_STYLE_GLASS:-Tarjeta glass}" ;;
+    esac
 }
 
 while true; do
@@ -26,7 +30,7 @@ while true; do
 $L_CUR_THEME: ${CURRENT_THEME:-ninguno}  ▶
 $L_WALLPAPER  ▸
 $L_LOCKSCREEN  ▸
-$L_POLY_LAYOUT: $(current_layout)  ▸
+$L_LOCK_STYLE: $(current_lock_style)  ▸
 $L_CLOCK_FMT: $(cat ~/.config/themes/date-format 2>/dev/null || echo "12h")  ▸
 $L_CONKY_TOG: $(conky_status)
 $L_GAPS_IN: ${GAPS_INNER}px  ▸
@@ -41,8 +45,8 @@ EOF
             exec "$DIR/wallpaper.sh" ;;
         *"$L_LOCKSCREEN"*)
             exec "$DIR/lockscreen.sh" ;;
-        *"$L_POLY_LAYOUT"*)
-            ~/.config/themes/bin/rofi-layout-selector.sh ;;
+        *"$L_LOCK_STYLE"*)
+            exec "$DIR/lock-style.sh" "$DIR/appearance.sh" ;;
         *"$L_CLOCK_FMT"*)
             exec "$DIR/clock-format.sh" "$DIR/appearance.sh" ;;
         *"$L_CONKY_TOG"*)

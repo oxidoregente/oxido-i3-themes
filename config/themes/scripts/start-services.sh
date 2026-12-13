@@ -12,6 +12,16 @@ if [ -f "$POWERSAVER_FLAG" ]; then
     bash "$HOME/.config/themes/scripts/toggle-powersaver.sh" --restore
 fi
 
+# Notificaciones en X11: dunst debe ser el dueño de org.freedesktop.Notifications.
+# En Wayland lo maneja swaync.
+if [ "${XDG_SESSION_TYPE:-}" = "x11" ] && ! pgrep -x dunst >/dev/null 2>&1; then
+    dunst >/dev/null 2>&1 &
+    disown
+fi
+
+# Política de bloqueo/apagado (xautolock + DPMS). Fuente: power.conf
+bash "$HOME/.config/themes/bin/power-manager.sh" start 2>/dev/null || true
+
 # Iniciar picom si no está corriendo (y no estamos en powersaver)
 if [ ! -f "$POWERSAVER_FLAG" ]; then
     PICOM_BIN="$HOME/.local/bin/picom"

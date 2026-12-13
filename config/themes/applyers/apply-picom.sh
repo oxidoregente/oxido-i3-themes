@@ -7,6 +7,16 @@ POWERSAVER_FLAG="$HOME/.config/themes/state/powersaver_active"
 sed "s|@include \"../../../animations/|@include \"$HOME/.config/themes/animations/|g" \
     "$THEME_DIR/picom/picom.conf" > ~/.config/picom/picom.conf
 
+# Difuminar transparencias (barras, rofi, terminales) en todas las variantes de tema.
+if ! grep -qE '^[[:space:]]*blur-background[[:space:]]*=' ~/.config/picom/picom.conf; then
+    {
+        echo ''
+        echo '# oxido-i3-themes: difuminado de superficies transparentes'
+        echo 'blur-background = true;'
+        echo 'blur-background-frame = true;'
+    } >> ~/.config/picom/picom.conf
+fi
+
 [ -f "$POWERSAVER_FLAG" ] && exit 0
 
 killall -q picom 2>/dev/null
